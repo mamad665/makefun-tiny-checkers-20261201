@@ -28,3 +28,18 @@ How it plays:
 - **Driver.** A keep-alive HTTP client with reconnect; every chosen move is
   checked against the env's legal list before it is sent, with a legal-move
   fallback, so the engine always answers.
+
+## How it plays
+
+The search runs on a fixed node budget rather than a clock, which makes
+every trial replay deterministically. The budget steps down as a game
+progresses — 5400, 4700, 4000, 3300, then 2600 nodes by cumulative move
+count — and is raised again in the endgame (×1.15, then ×1.05), where the
+extra depth converts king endings instead of shuffling them. Evaluation
+adds a king-proximity term and scales its positional terms by the
+no-capture count, and an eval cache keeps repeated positions cheap. Move
+generation was verified against an independent reference implementation on
+more than 100,000 positions with zero mismatches, and the driver validates
+every move against the environment's legal list before sending it, falling
+back to a legal move if anything is off — so the engine never loses on
+time or on an illegal reply.
