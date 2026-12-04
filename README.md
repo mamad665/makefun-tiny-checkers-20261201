@@ -11,25 +11,27 @@ budget — never a clock — so a replayed trial makes the same moves.
 
 How it plays:
 
-- **Bitboards.** The 32 dark squares are four 32-bit words (black, white,
-  kings, side); diagonal shifts with precomputed rank/file masks make
-  capture detection, mobility and move generation a few integer ops, with
-  multi-jumps expanded by a small DFS. Move generation was verified
-  against an independent reference on 100,000+ positions, zero mismatches.
+- **Bitboards.** The 32 dark squares are 32-bit words (black, white, kings);
+  diagonal shifts with precomputed rank/file masks make capture detection,
+  mobility and move generation a few integer ops, with multi-jumps expanded
+  by a small DFS and move paths packed into integers. Move generation was
+  verified move-for-move against the previous engine's generator (itself
+  checked against an independent reference) on 160,000+ positions, zero
+  mismatches.
 - **Search.** Iterative-deepening PVS with aspiration windows, a
-  transposition table (mate scores ply-adjusted, entries tagged with the
-  no-capture count), killers and history, null-move pruning and late-move
-  reductions, and capture-only quiescence with a stand-pat fast path.
-  Budgets are in nodes, never a clock, so trials replay deterministically:
-  5400, 4700, 4000, 3300, then 2600 by cumulative move count, raised
-  ×1.15 then ×1.05 in the endgame.
-- **Evaluation.** Material (man 100, king 300) scaled up as pieces come
-  off, piece-square tables folded into byte-lookup tables, a mobility
-  term, king proximity, positional terms scaled by the no-capture count,
-  and exact-ish king-endgame values (3K vs 1K won, 2K vs 1K nearly drawn,
-  equal kings drawn) so king endings convert instead of shuffling. An
-  eval cache keeps repeated positions cheap.
-- **Driver.** A keep-alive HTTP client with reconnect; every chosen move
-  is checked against the env's legal list before sending, with a
-  legal-move fallback, so the engine never loses on time or an illegal
-  reply.
+  depth-preferred transposition table (mate scores ply-adjusted, entries
+  tagged with the no-capture count), killers and history, null-move
+  pruning, late-move reductions, futility pruning and singular extensions;
+  capture quiescence shares the main search at depth ≤ 0 with its own TT
+  probes. Budgets are in nodes, never a clock, so trials replay
+  deterministically: 12000, 9000, 6000, 3500, then 2200 by cumulative move
+  count, raised ×1.3 then ×1.15 as pieces come off.
+- **Evaluation.** Material (man 100, king 250) scaled up as pieces come
+  off, piece-square values, a mobility term, runaway-man bonuses (a man
+  whose crowning cone is clear), positional terms scaled by the
+  no-capture count, and king-endgame values by king count with proximity
+  and edge-driving terms so king endings convert instead of shuffling.
+  An eval cache keeps repeated positions cheap.
+- **Driver.** An HTTP client with retry; every chosen move is checked
+  against the env's legal list before sending, with a legal-move fallback,
+  so the engine never loses on an illegal reply.
